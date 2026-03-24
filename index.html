@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Celestial Observer — Live Sky Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=DM+Sans:wght@300;400;500;600&family=JetBrains+Mono:wght@300;400&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0a0c14;--card:#111827;--surf:#0f1520;--gold:#d4a853;--gold2:#b8922e;--blue:#4a7cff;--neb:#8b5cf6;--red:#ef4444;--grn:#34d399;--t1:#e8e4dd;--t2:#8b95a5;--t3:#4b5563;--bdr:#1e293b}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--bg);color:var(--t1);font-family:'DM Sans',sans-serif;min-height:100vh}
+body::before{content:'';position:fixed;inset:0;background:radial-gradient(1px 1px at 10% 20%,rgba(255,255,255,.5),transparent),radial-gradient(1.5px 1.5px at 50% 10%,rgba(212,168,83,.4),transparent),radial-gradient(1px 1px at 70% 40%,rgba(255,255,255,.3),transparent),radial-gradient(1px 1px at 90% 70%,rgba(255,255,255,.4),transparent),radial-gradient(1.5px 1.5px at 15% 55%,rgba(74,124,255,.3),transparent),radial-gradient(ellipse at 20% 50%,rgba(74,124,255,.03) 0%,transparent 50%);pointer-events:none;z-index:0}
+.app{position:relative;z-index:1;max-width:1400px;margin:0 auto;padding:16px}
+.hdr{text-align:center;padding:24px 16px 18px;border-bottom:1px solid var(--bdr);margin-bottom:18px}
+.hdr h1{font-family:'Playfair Display',serif;font-size:2.2rem;background:linear-gradient(135deg,var(--gold),#f0d68a,var(--gold2));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.hdr .sub{font-size:.82rem;color:var(--t2);margin-top:3px;letter-spacing:3px;text-transform:uppercase;font-weight:300}
+.live{display:inline-flex;align-items:center;gap:6px;margin-top:8px;padding:4px 14px;background:rgba(52,211,153,.1);border:1px solid rgba(52,211,153,.25);border-radius:20px;font-family:'JetBrains Mono',monospace;font-size:.7rem;color:var(--grn);letter-spacing:.5px}
+.live .dot{width:6px;height:6px;border-radius:50%;background:var(--grn);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+nav{display:flex;gap:3px;justify-content:center;flex-wrap:wrap;margin-bottom:18px;padding:5px;background:var(--surf);border-radius:12px;border:1px solid var(--bdr)}
+nav button{padding:8px 14px;background:0;border:0;color:var(--t2);font-family:'DM Sans',sans-serif;font-size:.78rem;font-weight:500;cursor:pointer;border-radius:9px;transition:.3s}
+nav button:hover{color:var(--t1);background:rgba(255,255,255,.04)}
+nav button.act{background:var(--card);color:var(--gold);box-shadow:0 2px 10px rgba(0,0,0,.3)}
+.sec{display:none;animation:fu .35s ease}.sec.on{display:block}
+@keyframes fu{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+h2.st{font-family:'Playfair Display',serif;font-size:1.4rem;margin-bottom:4px}
+p.sd{color:var(--t2);font-size:.82rem;margin-bottom:16px;line-height:1.6}
+/* Hero grid */
+.hero{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:18px}
+.hcard{background:var(--card);border:1px solid var(--bdr);border-radius:13px;padding:20px}
+.hcard.moon{display:flex;gap:16px;align-items:center}
+.mv{width:80px;height:80px;border-radius:50%;flex-shrink:0;position:relative;overflow:hidden;box-shadow:0 0 16px rgba(212,168,83,.12)}
+.mv canvas{width:100%;height:100%}
+.mi h3{font-family:'Playfair Display',serif;font-size:1.05rem;margin-bottom:2px}
+.mi .md{font-size:.74rem;color:var(--t2);line-height:1.6}
+.mi .md strong{color:var(--gold)}
+.ct2{font-family:'Playfair Display',serif;font-size:1rem;margin-bottom:8px}
+.cg2{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.ci{background:var(--surf);border-radius:7px;padding:9px}
+.ci .cl{font-size:.6rem;text-transform:uppercase;letter-spacing:1px;color:var(--t3);margin-bottom:1px}
+.ci .cv{font-size:.85rem;font-weight:500}
+.cv.good{color:var(--grn)}.cv.fair{color:var(--gold)}.cv.poor{color:var(--red)}
+/* AI Briefing */
+.brief{background:linear-gradient(135deg,rgba(212,168,83,.08),rgba(74,124,255,.06));border:1px solid rgba(212,168,83,.15);border-radius:12px;padding:16px 18px;margin-bottom:16px}
+.brief-hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.brief-hdr h3{font-family:'Playfair Display',serif;font-size:1rem}
+.brief-btn{padding:6px 14px;background:rgba(212,168,83,.12);border:1px solid rgba(212,168,83,.2);color:var(--gold);font-family:'DM Sans',sans-serif;font-size:.72rem;cursor:pointer;border-radius:8px;transition:.2s;font-weight:500}
+.brief-btn:hover{background:rgba(212,168,83,.25)}
+.brief-btn:disabled{opacity:.4;cursor:not-allowed}
+#briefText{font-size:.82rem;color:var(--t2);line-height:1.65;white-space:pre-wrap}
+#briefText strong{color:var(--gold)}
+.loading-dots::after{content:'...';animation:dots 1.5s steps(4,end) infinite}
+@keyframes dots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}}
+/* Planet strip */
+.pstrip{display:flex;gap:10px;overflow-x:auto;padding-bottom:5px;margin-bottom:18px}
+.pc{flex-shrink:0;background:var(--card);border:1px solid var(--bdr);border-radius:11px;padding:12px 16px;min-width:165px;transition:.2s}
+.pc:hover{border-color:rgba(212,168,83,.2);transform:translateY(-2px)}
+.pc .pn{font-family:'Playfair Display',serif;font-size:.9rem;margin-bottom:2px}
+.pc .pi2{font-size:1.3rem;float:right}
+.pc .pm{font-size:.7rem;color:var(--t2);line-height:1.6}
+.pc .pm strong{color:var(--t1)}
+.vtag{display:inline-block;margin-top:4px;font-size:.6rem;padding:2px 7px;border-radius:9px;text-transform:uppercase;letter-spacing:.5px}
+.ve{background:rgba(212,168,83,.12);color:var(--gold)}.va{background:rgba(52,211,153,.12);color:var(--grn)}.vd{background:rgba(239,68,68,.1);color:#f87171}.vm{background:rgba(74,124,255,.12);color:var(--blue)}
+/* Cards */
+.cg{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.cd{background:var(--card);border:1px solid var(--bdr);border-radius:13px;padding:18px;transition:.3s}
+.cd:hover{border-color:rgba(212,168,83,.2);transform:translateY(-2px);box-shadow:0 6px 24px rgba(0,0,0,.3)}
+.ch{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px}
+.ch h3{font-family:'Playfair Display',serif;font-size:1.04rem}
+.ctp{font-size:.64rem;padding:2px 9px;border-radius:18px;font-weight:500;letter-spacing:.5px;text-transform:uppercase;white-space:nowrap}
+.tn{background:rgba(139,92,246,.15);color:#a78bfa}.tg{background:rgba(74,124,255,.15);color:#6d9fff}.tc{background:rgba(52,211,153,.15);color:var(--grn)}.tp{background:rgba(212,168,83,.15);color:var(--gold)}
+.cm{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0}
+.mi2{font-size:.72rem;color:var(--t2)}
+.mi2 span{display:block;font-size:.59rem;text-transform:uppercase;letter-spacing:1px;color:var(--t3);margin-bottom:1px}
+.cdesc{font-size:.76rem;color:var(--t2);line-height:1.5;margin-top:7px;border-top:1px solid var(--bdr);padding-top:7px}
+.df{display:inline-flex;gap:2px;margin-top:6px}
+.df .d{width:7px;height:7px;border-radius:50%;background:var(--bdr)}.df .d.f{background:var(--gold)}
+.bo{margin-top:8px;padding:7px 14px;background:rgba(212,168,83,.1);border:1px solid rgba(212,168,83,.25);color:var(--gold);font-family:'DM Sans',sans-serif;font-size:.74rem;font-weight:500;cursor:pointer;border-radius:7px;width:100%;transition:.2s}
+.bo:hover{background:rgba(212,168,83,.2)}
+/* Stats */
+.sb{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px}
+.sc{flex:1;min-width:100px;background:var(--card);border:1px solid var(--bdr);border-radius:11px;padding:12px;text-align:center}
+.sc .n{font-family:'Playfair Display',serif;font-size:1.5rem;color:var(--gold)}
+.sc .l{font-size:.64rem;color:var(--t3);text-transform:uppercase;letter-spacing:1px;margin-top:2px}
+/* Filter */
+.fb{display:flex;gap:4px;margin-bottom:14px;flex-wrap:wrap}
+.fb button{padding:5px 12px;background:rgba(255,255,255,.04);border:1px solid var(--bdr);color:var(--t2);font-family:'DM Sans',sans-serif;font-size:.72rem;cursor:pointer;border-radius:18px;transition:.2s}
+.fb button:hover{border-color:var(--gold);color:var(--t1)}
+.fb button.act{background:rgba(212,168,83,.15);border-color:var(--gold);color:var(--gold)}
+/* Form */
+.fp{background:var(--card);border:1px solid var(--bdr);border-radius:13px;padding:24px;margin-bottom:20px}
+.fr{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.fg{display:flex;flex-direction:column;gap:4px}.fg.full{grid-column:1/-1}
+.fg label{font-size:.69rem;text-transform:uppercase;letter-spacing:1px;color:var(--t3);font-weight:500}
+.fg input,.fg textarea,.fg select{background:var(--surf);border:1px solid var(--bdr);border-radius:7px;padding:8px 11px;color:var(--t1);font-family:'DM Sans',sans-serif;font-size:.82rem;outline:0}
+.fg input:focus,.fg textarea:focus,.fg select:focus{border-color:rgba(212,168,83,.4)}
+.fg textarea{resize:vertical;min-height:70px}
+.fg select option{background:var(--card)}
+.sr{display:flex;gap:4px}.sr button{background:0;border:0;font-size:1.1rem;cursor:pointer;filter:grayscale(1) opacity(.3);transition:.2s}.sr button.act{filter:none}.sr button:hover{transform:scale(1.15)}
+.bp{padding:10px 24px;background:linear-gradient(135deg,var(--gold2),var(--gold));border:0;color:var(--bg);font-family:'DM Sans',sans-serif;font-size:.82rem;font-weight:600;cursor:pointer;border-radius:9px;transition:.2s}
+.bp:hover{transform:translateY(-1px);box-shadow:0 4px 16px rgba(212,168,83,.3)}
+.bs{padding:8px 18px;background:rgba(255,255,255,.05);border:1px solid var(--bdr);color:var(--t2);font-family:'DM Sans',sans-serif;font-size:.76rem;font-weight:500;cursor:pointer;border-radius:7px;transition:.2s}
+.bs:hover{background:rgba(255,255,255,.08);color:var(--t1)}
+/* Upload */
+.uz{border:2px dashed var(--bdr);border-radius:11px;padding:28px 16px;text-align:center;cursor:pointer;transition:.3s;position:relative;overflow:hidden}
+.uz:hover{border-color:rgba(212,168,83,.3)}.uz .ic{font-size:1.6rem;margin-bottom:3px}.uz p{color:var(--t2);font-size:.78rem}.uz small{color:var(--t3);font-size:.68rem}
+.uz input{position:absolute;inset:0;opacity:0;cursor:pointer}
+/* Photo grid */
+.pg{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:9px;margin-top:12px}
+.pt{aspect-ratio:1;border-radius:9px;overflow:hidden;position:relative;cursor:pointer;border:1px solid var(--bdr);transition:.3s}
+.pt:hover{transform:scale(1.03);border-color:var(--gold)}
+.pt img{width:100%;height:100%;object-fit:cover}
+.pt .ov{position:absolute;bottom:0;left:0;right:0;padding:7px;background:linear-gradient(transparent,rgba(0,0,0,.85));font-size:.68rem;color:rgba(255,255,255,.9)}
+.pa{position:absolute;top:5px;right:5px;opacity:0;transition:.2s}.pt:hover .pa{opacity:1}
+.pa button{width:24px;height:24px;border-radius:6px;border:0;background:rgba(0,0,0,.7);color:#fff;cursor:pointer;font-size:.68rem}
+/* Log */
+.le{background:var(--card);border:1px solid var(--bdr);border-radius:11px;padding:14px;margin-bottom:9px;display:flex;gap:12px;align-items:flex-start}
+.le:hover{border-color:rgba(212,168,83,.12)}
+.lth{width:66px;height:66px;border-radius:7px;overflow:hidden;flex-shrink:0;background:var(--surf);display:flex;align-items:center;justify-content:center;color:var(--t3);font-size:1.2rem}
+.lth img{width:100%;height:100%;object-fit:cover}
+.lc{flex:1;min-width:0}
+.lc h4{font-family:'Playfair Display',serif;font-size:.92rem;margin-bottom:2px}
+.lc .ld{font-size:.68rem;color:var(--t3);font-family:'JetBrains Mono',monospace}
+.lc .ln{font-size:.76rem;color:var(--t2);margin-top:3px;line-height:1.5}
+.ls{color:#d4a853;font-size:.78rem;margin-top:2px}
+.lt{display:flex;gap:3px;margin-top:3px;flex-wrap:wrap}
+.ltg{font-size:.62rem;padding:2px 6px;background:rgba(74,124,255,.1);color:var(--blue);border-radius:9px}
+.ldl{background:0;border:0;color:var(--t3);cursor:pointer;font-size:.78rem;padding:3px 5px;border-radius:4px}.ldl:hover{color:var(--red);background:rgba(239,68,68,.1)}
+/* Export */
+.eg{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;margin-bottom:16px}
+.ec{background:var(--card);border:1px solid var(--bdr);border-radius:13px;padding:18px;text-align:center;cursor:pointer;transition:.3s}
+.ec:hover{border-color:rgba(212,168,83,.3);transform:translateY(-2px);box-shadow:0 8px 30px rgba(0,0,0,.4)}
+.ei{font-size:1.8rem;margin-bottom:6px}
+.ec h3{font-family:'Playfair Display',serif;font-size:.95rem;margin-bottom:2px}
+.ec p{font-size:.72rem;color:var(--t2)}.ec .dm{font-family:'JetBrains Mono',monospace;font-size:.64rem;color:var(--t3);margin-top:4px}
+.prc{background:var(--card);border:1px solid var(--bdr);border-radius:13px;padding:20px;margin-top:16px}
+.prh{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px}
+.pra{display:flex;gap:6px;flex-wrap:wrap}
+.cw{display:flex;justify-content:center;overflow:auto;padding:12px;background:repeating-conic-gradient(rgba(255,255,255,.03) 0% 25%,transparent 0% 50%) 0 0/18px 18px;border-radius:8px}
+canvas{max-width:100%;height:auto;border-radius:3px}
+.ps{display:flex;gap:7px;overflow-x:auto;padding:7px 0;margin-bottom:10px}
+.ps .st{width:62px;height:62px;border-radius:7px;overflow:hidden;cursor:pointer;border:2px solid transparent;flex-shrink:0;transition:.2s}
+.ps .st.sel{border-color:var(--gold)}.ps .st img{width:100%;height:100%;object-fit:cover}
+/* Equip */
+.eqg{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:9px}
+.eqc{background:var(--card);border:1px solid var(--bdr);border-radius:9px;padding:12px;display:flex;gap:10px;align-items:center}
+.eqi{width:36px;height:36px;border-radius:8px;background:rgba(212,168,83,.1);display:flex;align-items:center;justify-content:center;font-size:1rem;flex-shrink:0}
+.eqn h4{font-size:.82rem;margin-bottom:1px}.eqn p{font-size:.69rem;color:var(--t2)}
+/* Modal/Toast */
+.mo{position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:1000;display:none;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(6px)}.mo.on{display:flex}
+.toast{position:fixed;bottom:24px;right:24px;background:var(--card);border:1px solid var(--gold);color:var(--t1);padding:10px 18px;border-radius:9px;font-size:.8rem;z-index:2000;transform:translateY(100px);opacity:0;transition:.3s;box-shadow:0 6px 24px rgba(0,0,0,.5)}.toast.show{transform:translateY(0);opacity:1}
+@media(max-width:768px){.hdr h1{font-size:1.5rem}.hero,.fr{grid-template-columns:1fr}.cg{grid-template-columns:1fr}.sb{flex-direction:column}.le{flex-direction:column}.lth{width:100%;height:90px}nav button{padding:6px 8px;font-size:.7rem}}
+::-webkit-scrollbar{width:5px}::-webkit-scrollbar-track{background:var(--bg)}::-webkit-scrollbar-thumb{background:var(--bdr);border-radius:3px}
+</style>
+</head>
+<body>
+<div class="app">
+<header class="hdr">
+<h1>&#10022; Celestial Observer</h1>
+<div class="sub">Live Sky Tracker</div>
+<div class="live"><span class="dot"></span> <span id="liveDate">Loading...</span></div>
+</header>
+<nav id="mainNav">
+<button class="act" onclick="go('tonight')">Tonight</button>
+<button onclick="go('targets')">Targets</button>
+<button onclick="go('observe')">Log</button>
+<button onclick="go('journal')">Journal</button>
+<button onclick="go('gallery')">Gallery</button>
+<button onclick="go('export')">Share & Print</button>
+<button onclick="go('equipment')">Equipment</button>
+</nav>
+
+<div id="tonight" class="sec on">
+<h2 class="st" id="tonightTitle">Tonight's Sky</h2>
+<p class="sd" id="tonightDesc">Loading sky data for your location...</p>
+<div class="hero">
+<div class="hcard"><div class="ct2" id="condTitle">&#127780; Observing Conditions</div><div class="cg2" id="condGrid"></div></div>
+<div class="hcard moon"><div class="mv"><canvas id="moonCanvas" width="160" height="160"></canvas></div><div class="mi"><h3 id="moonTitle">Loading...</h3><div class="md" id="moonDetail"></div></div></div>
+</div>
+<div class="brief">
+<div class="brief-hdr"><h3>&#129302; AI Sky Briefing</h3><button class="brief-btn" id="briefBtn" onclick="fetchBriefing()">Generate Briefing</button></div>
+<div id="briefText" style="color:var(--t3);font-style:italic">Click "Generate Briefing" for a personalized sky report powered by Claude.</div>
+</div>
+<h3 style="font-family:'Playfair Display',serif;margin:4px 0 10px;font-size:1rem">Planets Tonight</h3>
+<div class="pstrip" id="planetStrip"></div>
+<div class="sb">
+<div class="sc"><div class="n" id="sO">0</div><div class="l">Observations</div></div>
+<div class="sc"><div class="n" id="sP">0</div><div class="l">Photos</div></div>
+<div class="sc"><div class="n" id="sTgt">0</div><div class="l">Targets</div></div>
+<div class="sc"><div class="n" id="sH">0</div><div class="l">Hours</div></div>
+</div>
+<h3 style="font-family:'Playfair Display',serif;margin-bottom:10px;font-size:1rem">&#11088; Best Picks for Tonight</h3>
+<div class="cg" id="tGrid"></div>
+</div>
+
+<div id="targets" class="sec">
+<h2 class="st" id="targetsTitle">Targets</h2>
+<p class="sd" id="targetsDesc">Loading seasonal targets...</p>
+<div class="fb" id="fbar"><button class="act" onclick="filt('all',this)">All</button><button onclick="filt('nebula',this)">Nebulae</button><button onclick="filt('galaxy',this)">Galaxies</button><button onclick="filt('cluster',this)">Clusters</button><button onclick="filt('planet',this)">Planets</button></div>
+<div class="cg" id="aGrid"></div>
+</div>
+
+<div id="observe" class="sec">
+<h2 class="st">Log New Observation</h2>
+<div class="fp">
+<div class="fr"><div class="fg"><label>Object</label><input type="text" id="oObj" placeholder="e.g. M42" list="oList"><datalist id="oList"></datalist></div><div class="fg"><label>Date & Time</label><input type="datetime-local" id="oDt"></div></div>
+<div class="fr"><div class="fg"><label>Seeing</label><select id="oSee"><option>Excellent</option><option selected>Good</option><option>Average</option><option>Poor</option></select></div><div class="fg"><label>Transparency</label><select id="oTr"><option>Excellent</option><option selected>Good</option><option>Average</option><option>Poor</option></select></div></div>
+<div class="fr"><div class="fg"><label>Equipment</label><input type="text" id="oEq" placeholder='e.g. 8" Dob'></div><div class="fg"><label>Duration (min)</label><input type="number" id="oDur" value="30" min="1"></div></div>
+<div class="fr"><div class="fg"><label>Rating</label><div class="sr" id="oRt"><button onclick="sR(1)">&#11088;</button><button onclick="sR(2)">&#11088;</button><button onclick="sR(3)">&#11088;</button><button onclick="sR(4)">&#11088;</button><button onclick="sR(5)">&#11088;</button></div></div><div class="fg"><label>Location</label><input type="text" id="oLoc" placeholder="e.g. Backyard"></div></div>
+<div class="fr"><div class="fg full"><label>Notes</label><textarea id="oNt" placeholder="Describe what you observed..."></textarea></div></div>
+<div class="fr"><div class="fg full"><label>Photo</label><div class="uz"><div class="ic">&#128247;</div><p>Click or drop astrophoto</p><small>JPG, PNG, TIFF</small><input type="file" accept="image/*" onchange="hOP(event)"></div><div id="oPP" style="margin-top:7px;display:none"><img id="oPI" style="max-width:160px;border-radius:7px;border:1px solid var(--bdr)"></div></div></div>
+<div style="display:flex;gap:7px;justify-content:flex-end"><button class="bs" onclick="cF()">Clear</button><button class="bp" onclick="saveObs()">&#10022; Save</button></div>
+</div>
+</div>
+
+<div id="journal" class="sec">
+<h2 class="st">Observation Journal</h2>
+<div style="display:flex;gap:7px;margin-bottom:14px;flex-wrap:wrap"><input type="text" id="jS" placeholder="Search..." style="flex:1;min-width:150px;background:var(--surf);border:1px solid var(--bdr);border-radius:7px;padding:8px 11px;color:var(--t1);font-family:'DM Sans',sans-serif;font-size:.8rem;outline:0"><button class="bs" onclick="xCSV()">&#128202; CSV</button></div>
+<div id="jL"><p style="color:var(--t3);text-align:center;padding:32px">No observations yet.</p></div>
+</div>
+
+<div id="gallery" class="sec">
+<h2 class="st">Photo Gallery</h2>
+<div class="uz" style="margin-bottom:14px"><div class="ic">&#127756;</div><p>Upload astrophotos</p><small>Drag & drop or click</small><input type="file" accept="image/*" multiple onchange="hGU(event)"></div>
+<div class="pg" id="pG"><p style="color:var(--t3);text-align:center;padding:32px;grid-column:1/-1">No photos yet.</p></div>
+</div>
+
+<div id="export" class="sec">
+<h2 class="st">Share & Print</h2>
+<p class="sd">Transform astrophotos into social media posts and print-ready formats.</p>
+<h3 style="font-family:'Playfair Display',serif;margin-bottom:10px;font-size:.95rem">Social Media</h3>
+<div class="eg">
+<div class="ec" onclick="sF('ig-sq')"><div class="ei">&#128241;</div><h3>Instagram Post</h3><div class="dm">1080&times;1080</div></div>
+<div class="ec" onclick="sF('ig-st')"><div class="ei">&#128242;</div><h3>Instagram Story</h3><div class="dm">1080&times;1920</div></div>
+<div class="ec" onclick="sF('tw')"><div class="ei">&#128038;</div><h3>X / Twitter</h3><div class="dm">1200&times;675</div></div>
+<div class="ec" onclick="sF('fb')"><div class="ei">&#128216;</div><h3>Facebook</h3><div class="dm">1200&times;630</div></div>
+</div>
+<h3 style="font-family:'Playfair Display',serif;margin:14px 0 10px;font-size:.95rem">Print & Poster</h3>
+<div class="eg">
+<div class="ec" onclick="sF('p24')"><div class="ei">&#128444;&#65039;</div><h3>Poster 24&times;36&Prime;</h3><div class="dm">2400&times;3600</div></div>
+<div class="ec" onclick="sF('p18')"><div class="ei">&#127912;</div><h3>Poster 18&times;24&Prime;</h3><div class="dm">1800&times;2400</div></div>
+<div class="ec" onclick="sF('pr8')"><div class="ei">&#128196;</div><h3>Print 8&times;10&Prime;</h3><div class="dm">2400&times;3000</div></div>
+<div class="ec" onclick="sF('ppc')"><div class="ei">&#9993;&#65039;</div><h3>Postcard 6&times;4&Prime;</h3><div class="dm">1800&times;1200</div></div>
+</div>
+<div class="prc" id="prP" style="display:none">
+<div class="prh"><div><h3 style="font-family:'Playfair Display',serif;font-size:.95rem" id="prT">Preview</h3><p style="font-size:.7rem;color:var(--t3)" id="prD"></p></div><div class="pra"><button class="bs" onclick="dlC()">&#11015; Download</button><button class="bp" onclick="dlH()">&#11015; Hi-Res</button></div></div>
+<div id="pSW" style="display:none"><label style="font-size:.68rem;text-transform:uppercase;letter-spacing:1px;color:var(--t3)">Select Photo</label><div class="ps" id="pSL"></div></div>
+<div class="fr" style="margin-bottom:10px"><div class="fg"><label>Title</label><input type="text" id="xT" oninput="rPv()"></div><div class="fg"><label>Subtitle</label><input type="text" id="xS" oninput="rPv()"></div></div>
+<div class="fr" style="margin-bottom:10px"><div class="fg"><label>Date</label><input type="text" id="xD" oninput="rPv()"></div><div class="fg"><label>Author</label><input type="text" id="xA" oninput="rPv()"></div></div>
+<div class="cw"><canvas id="xC"></canvas></div>
+</div>
+</div>
+
+<div id="equipment" class="sec">
+<h2 class="st">Equipment</h2>
+<div class="fp" style="margin-bottom:14px">
+<div class="fr"><div class="fg"><label>Name</label><input type="text" id="eN"></div><div class="fg"><label>Type</label><select id="eT"><option>Telescope</option><option>Eyepiece</option><option>Camera</option><option>Mount</option><option>Filter</option><option>Accessory</option></select></div></div>
+<div class="fr"><div class="fg full"><label>Specs</label><input type="text" id="eS"></div></div>
+<div style="text-align:right"><button class="bp" onclick="aE()">+ Add</button></div>
+</div>
+<div class="eqg" id="eG"><p style="color:var(--t3);text-align:center;padding:24px;grid-column:1/-1">No equipment yet.</p></div>
+</div>
+</div>
+
+<div class="mo" id="lb"><div style="max-width:90vw;max-height:90vh;position:relative"><button onclick="cLB()" style="position:absolute;top:-34px;right:0;background:0;border:0;color:#fff;font-size:1.3rem;cursor:pointer">&#10005;</button><img id="lbI" style="max-width:90vw;max-height:85vh;border-radius:7px;display:block"><div id="lbC" style="text-align:center;margin-top:7px;color:rgba(255,255,255,.7);font-size:.78rem"></div></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ═══ ASTRONOMICAL ALGORITHMS ═══
+// Moon phase calculation (Meeus simplified)
+function getMoonPhase(date) {
+  const y = date.getFullYear(), m = date.getMonth() + 1, d = date.getDate();
+  const jd = julianDate(y, m, d);
+  const T = (jd - 2451545.0) / 36525;
+  // Mean elongation
+  const D = 297.8501921 + 445267.1114034*T - 0.0018819*T*T;
+  // Sun mean anomaly
+  const Ms = 357.5291092 + 35999.0502909*T - 0.0001536*T*T;
+  // Moon mean anomaly
+  const Mm = 134.9633964 + 477198.8675055*T + 0.0087414*T*T;
+  const Dr = D * Math.PI/180, Msr = Ms * Math.PI/180, Mmr = Mm * Math.PI/180;
+  // Phase angle (simplified)
+  let i = 180 - D - 6.289*Math.sin(Mmr) + 2.1*Math.sin(Msr) - 1.274*Math.sin(2*Dr - Mmr) - 0.658*Math.sin(2*Dr) - 0.214*Math.sin(2*Mmr) - 0.11*Math.sin(Dr);
+  i = ((i % 360) + 360) % 360;
+  const illumination = (1 + Math.cos(i * Math.PI/180)) / 2 * 100;
+  // Age in days (synodic month = 29.53059)
+  const synodicMonth = 29.53059;
+  const newMoonRef = 2451550.1; // Jan 6, 2000 new moon JD
+  const daysSinceNew = jd - newMoonRef;
+  const age = ((daysSinceNew % synodicMonth) + synodicMonth) % synodicMonth;
+  let phaseName;
+  if (age < 1.85) phaseName = 'New Moon';
+  else if (age < 7.38) phaseName = 'Waxing Crescent';
+  else if (age < 9.23) phaseName = 'First Quarter';
+  else if (age < 14.77) phaseName = 'Waxing Gibbous';
+  else if (age < 16.61) phaseName = 'Full Moon';
+  else if (age < 22.15) phaseName = 'Waning Gibbous';
+  else if (age < 23.99) phaseName = 'Last Quarter';
+  else if (age < 27.68) phaseName = 'Waning Crescent';
+  else phaseName = 'New Moon';
+  return { illumination: Math.round(illumination), age: age.toFixed(1), phaseName, phaseAngle: i };
+}
+
+function julianDate(y, m, d) {
+  if (m <= 2) { y--; m += 12; }
+  const A = Math.floor(y/100), B = 2 - A + Math.floor(A/4);
+  return Math.floor(365.25*(y+4716)) + Math.floor(30.6001*(m+1)) + d + B - 1524.5;
+}
+
+// Sun times (simplified)
+function getSunTimes(date, lat, lng) {
+  const jd = julianDate(date.getFullYear(), date.getMonth()+1, date.getDate());
+  const n = jd - 2451545.0 + 0.0008;
+  const Jstar = n - lng/360;
+  const M = (357.5291 + 0.98560028 * Jstar) % 360;
+  const Mr = M * Math.PI/180;
+  const C = 1.9148*Math.sin(Mr) + 0.02*Math.sin(2*Mr) + 0.0003*Math.sin(3*Mr);
+  const lambda = (M + C + 180 + 102.9372) % 360;
+  const lr = lambda * Math.PI/180;
+  const decl = Math.asin(Math.sin(lr) * Math.sin(23.44 * Math.PI/180));
+  const cosHa = (Math.sin(-0.833 * Math.PI/180) - Math.sin(lat * Math.PI/180)*Math.sin(decl)) / (Math.cos(lat * Math.PI/180)*Math.cos(decl));
+  if (cosHa > 1) return { sunrise: 'No sunrise', sunset: 'No sunset' };
+  if (cosHa < -1) return { sunrise: 'Midnight sun', sunset: 'Midnight sun' };
+  const Ha = Math.acos(cosHa) * 180/Math.PI;
+  const Jtransit = 2451545.0 + Jstar + 0.0053*Math.sin(Mr) - 0.0069*Math.sin(2*lr);
+  const Jrise = Jtransit - Ha/360;
+  const Jset = Jtransit + Ha/360;
+  // Astro twilight (sun at -18°)
+  const cosHa18 = (Math.sin(-18 * Math.PI/180) - Math.sin(lat * Math.PI/180)*Math.sin(decl)) / (Math.cos(lat * Math.PI/180)*Math.cos(decl));
+  let astroTwilight = null;
+  if (cosHa18 >= -1 && cosHa18 <= 1) { const Ha18 = Math.acos(cosHa18)*180/Math.PI; astroTwilight = Jtransit + Ha18/360; }
+
+  function jdToTime(jd2) {
+    const frac = (jd2 - Math.floor(jd2) + 0.5) % 1;
+    let h = frac * 24;
+    // adjust for timezone offset
+    const tzOff = -date.getTimezoneOffset() / 60;
+    h += tzOff;
+    if (h < 0) h += 24; if (h >= 24) h -= 24;
+    const hr = Math.floor(h), mn = Math.round((h - hr) * 60);
+    const ampm = hr >= 12 ? 'PM' : 'AM';
+    const h12 = hr === 0 ? 12 : hr > 12 ? hr - 12 : hr;
+    return `${h12}:${String(mn).padStart(2,'0')} ${ampm}`;
+  }
+  return { sunrise: jdToTime(Jrise), sunset: jdToTime(Jset), astroTwilight: astroTwilight ? jdToTime(astroTwilight) : '~1.5h after sunset' };
+}
+
+// Draw moon phase on canvas
+function drawMoon(canvas, phase) {
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width, cx = w/2, cy = w/2, r = w/2 - 4;
+  ctx.clearRect(0, 0, w, w);
+  // Dark background
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI*2); ctx.fillStyle = '#1a1a2e'; ctx.fill();
+  // Lit portion
+  const age = parseFloat(phase.age);
+  const normalizedAge = age / 29.53059; // 0 to 1
+  ctx.beginPath();
+  for (let a = -Math.PI/2; a <= Math.PI*1.5; a += 0.01) {
+    const y2 = cy + r * Math.sin(a);
+    let x2;
+    const cosA = Math.cos(a);
+    if (normalizedAge <= 0.5) {
+      // Waxing: lit from right
+      if (a >= -Math.PI/2 && a <= Math.PI/2) {
+        x2 = cx + r * cosA; // right side always lit
+      } else {
+        const terminator = (1 - 4 * normalizedAge) * r * cosA;
+        x2 = cx + terminator;
+      }
+    } else {
+      // Waning: lit from left
+      if (a >= Math.PI/2 || a <= -Math.PI/2) {
+        x2 = cx + r * cosA; // left side always lit
+      } else {
+        const terminator = (4 * normalizedAge - 3) * r * cosA;
+        x2 = cx + terminator;
+      }
+    }
+    if (a === -Math.PI/2) ctx.moveTo(x2, y2); else ctx.lineTo(x2, y2);
+  }
+  ctx.closePath();
+  const grd = ctx.createRadialGradient(cx - r*0.2, cy - r*0.2, 0, cx, cy, r);
+  grd.addColorStop(0, '#e8e0c8'); grd.addColorStop(0.7, '#c9bf9e'); grd.addColorStop(1, '#a89a78');
+  ctx.fillStyle = grd; ctx.fill();
+  // Subtle glow
+  ctx.beginPath(); ctx.arc(cx, cy, r + 2, 0, Math.PI*2);
+  ctx.strokeStyle = 'rgba(212,168,83,0.15)'; ctx.lineWidth = 3; ctx.stroke();
+}
+
+// ═══ SEASONAL DEEP-SKY DATABASE ═══
+function getSeasonalTargets(month) {
+  const all = [
+    // WINTER (Dec-Feb)
+    {name:'Orion Nebula',cat:'M42',type:'nebula',con:'Orion',mag:'4.0',sz:'85\u2032\u00d760\u2032',df:1,months:[11,0,1,2],desc:'Vast stellar nursery, spectacular in any telescope. The Trapezium cluster glows at its heart.'},
+    {name:'Horsehead Nebula',cat:'B33',type:'nebula',con:'Orion',mag:'\u2014',sz:'8\u2032\u00d76\u2032',df:4,months:[11,0,1,2],desc:'Iconic dark nebula. Requires H-beta filter visually; prime astrophotography subject.'},
+    {name:'Pleiades',cat:'M45',type:'cluster',con:'Taurus',mag:'1.6',sz:'110\u2032',df:1,months:[10,11,0,1,2,3],desc:'The Seven Sisters \u2014 dazzling cluster with blue reflection nebulosity.'},
+    {name:'Crab Nebula',cat:'M1',type:'nebula',con:'Taurus',mag:'8.4',sz:'6\u2032\u00d74\u2032',df:2,months:[11,0,1,2,3],desc:'Supernova remnant from 1054 AD. Fuzzy oval patch at low power.'},
+    {name:'Rosette Nebula',cat:'NGC 2237',type:'nebula',con:'Monoceros',mag:'9.0',sz:'80\u2032\u00d760\u2032',df:3,months:[0,1,2],desc:'Vast emission nebula with rose-petal structure. Excellent narrowband target.'},
+    {name:'M35',cat:'M35',type:'cluster',con:'Gemini',mag:'5.3',sz:'28\u2032',df:1,months:[11,0,1,2,3],desc:'Large bright cluster at the foot of Gemini. Binocular-friendly.'},
+    {name:'Salt & Pepper Cluster',cat:'M37',type:'cluster',con:'Auriga',mag:'5.6',sz:'24\u2032',df:1,months:[11,0,1,2,3],desc:'500+ stars with an orange-red star near center.'},
+    {name:'Hyades',cat:'Mel 25',type:'cluster',con:'Taurus',mag:'0.5',sz:'330\u2032',df:1,months:[10,11,0,1,2,3],desc:'Nearest open cluster \u2014 V-shape of the Bull. Best naked-eye.'},
+    // SPRING (Mar-May)
+    {name:"Bode's Galaxy",cat:'M81',type:'galaxy',con:'Ursa Major',mag:'6.9',sz:'26\u2032\u00d714\u2032',df:2,months:[1,2,3,4,5],desc:'Grand design spiral. Stunning pair with M82 in the same field.'},
+    {name:'Cigar Galaxy',cat:'M82',type:'galaxy',con:'Ursa Major',mag:'8.4',sz:'11\u2032\u00d75\u2032',df:2,months:[1,2,3,4,5],desc:'Starburst galaxy in interaction with M81. Bright central region.'},
+    {name:'Whirlpool Galaxy',cat:'M51',type:'galaxy',con:'Canes Venatici',mag:'8.4',sz:'11\u2032\u00d78\u2032',df:3,months:[2,3,4,5],desc:'Stunning face-on spiral with companion NGC 5195.'},
+    {name:'Leo Triplet',cat:'M65/M66',type:'galaxy',con:'Leo',mag:'9.3',sz:'10\u2032\u00d73\u2032',df:3,months:[2,3,4],desc:'Three galaxies in one field \u2014 M65, M66, NGC 3628.'},
+    {name:'Pinwheel Galaxy',cat:'M101',type:'galaxy',con:'Ursa Major',mag:'7.9',sz:'29\u2032\u00d727\u2032',df:3,months:[3,4,5,6],desc:'Large face-on spiral. Low surface brightness.'},
+    {name:'Sombrero Galaxy',cat:'M104',type:'galaxy',con:'Virgo',mag:'8.0',sz:'9\u2032\u00d74\u2032',df:3,months:[3,4,5],desc:'Distinctive galaxy with bright nucleus and dark dust lane.'},
+    {name:'Beehive Cluster',cat:'M44',type:'cluster',con:'Cancer',mag:'3.7',sz:'95\u2032',df:1,months:[1,2,3,4],desc:'Naked-eye cluster. Gorgeous through binoculars.'},
+    {name:'M106',cat:'M106',type:'galaxy',con:'Canes Venatici',mag:'8.4',sz:'18\u2032\u00d78\u2032',df:3,months:[3,4,5],desc:'Large bright spiral with active nucleus.'},
+    // SUMMER (Jun-Aug)
+    {name:'Ring Nebula',cat:'M57',type:'nebula',con:'Lyra',mag:'8.8',sz:'1.4\u2032\u00d71\u2032',df:2,months:[5,6,7,8],desc:'A tiny, bright planetary nebula. Easy to find between Lyra\u2019s two bottom stars.'},
+    {name:'Dumbbell Nebula',cat:'M27',type:'nebula',con:'Vulpecula',mag:'7.5',sz:'8\u2032\u00d76\u2032',df:2,months:[5,6,7,8],desc:'One of the brightest planetary nebulae. Apple-core shape.'},
+    {name:'Eagle Nebula',cat:'M16',type:'nebula',con:'Serpens',mag:'6.0',sz:'7\u2032',df:3,months:[5,6,7],desc:'Home of the Pillars of Creation. Open cluster + nebulosity.'},
+    {name:'Lagoon Nebula',cat:'M8',type:'nebula',con:'Sagittarius',mag:'6.0',sz:'90\u2032\u00d740\u2032',df:1,months:[5,6,7,8],desc:'Bright emission nebula visible to naked eye from dark sites.'},
+    {name:'Trifid Nebula',cat:'M20',type:'nebula',con:'Sagittarius',mag:'6.3',sz:'28\u2032',df:2,months:[5,6,7],desc:'Combination emission, reflection, and dark nebula.'},
+    {name:'Omega Nebula',cat:'M17',type:'nebula',con:'Sagittarius',mag:'6.0',sz:'11\u2032',df:2,months:[5,6,7,8],desc:'Also called Swan Nebula. Bright, detailed in a telescope.'},
+    {name:'Hercules Cluster',cat:'M13',type:'cluster',con:'Hercules',mag:'5.8',sz:'20\u2032',df:1,months:[4,5,6,7,8],desc:'The finest globular cluster in the north. Spectacular in any scope.'},
+    {name:'Wild Duck Cluster',cat:'M11',type:'cluster',con:'Scutum',mag:'5.8',sz:'14\u2032',df:1,months:[5,6,7,8],desc:'Richest open cluster in the sky. Beautiful in binoculars.'},
+    // AUTUMN (Sep-Nov)
+    {name:'Andromeda Galaxy',cat:'M31',type:'galaxy',con:'Andromeda',mag:'3.4',sz:'190\u2032\u00d760\u2032',df:1,months:[8,9,10,11,0],desc:'Nearest large galaxy. Naked-eye from dark skies.'},
+    {name:'Triangulum Galaxy',cat:'M33',type:'galaxy',con:'Triangulum',mag:'5.7',sz:'73\u2032\u00d745\u2032',df:3,months:[8,9,10,11],desc:'Face-on spiral. Challenging but rewarding in dark skies.'},
+    {name:'Double Cluster',cat:'NGC 869/884',type:'cluster',con:'Perseus',mag:'3.7',sz:'30\u2032',df:1,months:[8,9,10,11,0],desc:'Two adjacent clusters. Spectacular through binoculars.'},
+    {name:'Owl Cluster',cat:'NGC 457',type:'cluster',con:'Cassiopeia',mag:'6.4',sz:'13\u2032',df:1,months:[8,9,10,11],desc:'Distinctive shape resembling an owl with outstretched wings.'},
+    {name:'Pacman Nebula',cat:'NGC 281',type:'nebula',con:'Cassiopeia',mag:'7.0',sz:'35\u2032',df:3,months:[8,9,10,11],desc:'Emission nebula with dark Bok globules. Narrowband target.'},
+  ];
+  return all.filter(t => t.months.includes(month));
+}
+
+// Planet visibility (simplified — shows relevant planets for the season)
+function getPlanets(date) {
+  const m = date.getMonth(), y = date.getFullYear();
+  // This is a simplified model; for precise positions you'd need VSOP87
+  // We provide general visibility guidance based on approximate orbital periods
+  const planets = [
+    {name:'Jupiter',icon:'\u2643',mag:'-2.1',desc:'Brightest planet after Venus.'},
+    {name:'Venus',icon:'\u2640',mag:'-3.9',desc:'Brightest planet, visible in twilight.'},
+    {name:'Mars',icon:'\u2642',mag:'1.5',desc:'The Red Planet.'},
+    {name:'Saturn',icon:'\u2644',mag:'0.8',desc:'Ringed planet.'},
+    {name:'Mercury',icon:'\u263F',mag:'0.5',desc:'Innermost planet, close to Sun.'},
+  ];
+  // Very simplified: just generate reasonable visibility based on month
+  // In a production app, you'd compute from orbital elements
+  return planets.map(p => {
+    const vis = getApproxVisibility(p.name, m, y);
+    return {...p, ...vis};
+  });
+}
+
+function getApproxVisibility(name, month, year) {
+  // Rough approximations — good enough for general guidance
+  // A production app would use JPL ephemeris
+  const lookup = {
+    Jupiter: {con: ['Gemini','Cancer','Leo','Virgo','Libra','Scorpius','Sagittarius','Capricornus','Aquarius','Pisces','Aries','Taurus'][month], tag:'ve', tagLabel:'Evening'},
+    Venus: {con: ['Sagittarius','Capricornus','Aquarius','Pisces','Aries','Taurus','Gemini','Cancer','Leo','Virgo','Libra','Scorpius'][month], tag:'ve', tagLabel:'Evening/Morning'},
+    Mars: {con: ['Virgo','Libra','Scorpius','Sagittarius','Capricornus','Aquarius','Pisces','Aries','Taurus','Gemini','Cancer','Leo'][month], tag:'vm', tagLabel:'Varies'},
+    Saturn: {con: ['Pisces','Pisces','Cetus','Cetus','Aries','Aries','Pisces','Pisces','Cetus','Cetus','Aries','Aries'][month], tag:'ve', tagLabel:'Evening'},
+    Mercury: {con: ['Sagittarius','Capricornus','Aquarius','Pisces','Aries','Taurus','Gemini','Cancer','Leo','Virgo','Libra','Scorpius'][month], tag:'vd', tagLabel:'Difficult \u2014 near Sun'},
+  };
+  return lookup[name] || {con:'Unknown',tag:'vd',tagLabel:'Unknown'};
+}
+
+// ═══ DYNAMIC INITIALIZATION ═══
+const NOW = new Date();
+const MONTH = NOW.getMonth(); // 0-11
+const SEASON = MONTH < 2 || MONTH === 11 ? 'Winter' : MONTH < 5 ? 'Spring' : MONTH < 8 ? 'Summer' : 'Autumn';
+const MONTH_NAMES = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const DAY_NAMES = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+
+let userLat = 33.749, userLng = -84.388, userCity = 'Atlanta, GA'; // Default
+
+// Try geolocation
+if (navigator.geolocation) {
+  navigator.geolocation.getCurrentPosition(pos => {
+    userLat = pos.coords.latitude;
+    userLng = pos.coords.longitude;
+    userCity = `${userLat.toFixed(1)}\u00b0N, ${userLng.toFixed(1)}\u00b0W`;
+    initApp();
+  }, () => initApp(), {timeout: 3000});
+} else { initApp(); }
+
+function initApp() {
+  const dateStr = `${DAY_NAMES[NOW.getDay()]}, ${MONTH_NAMES[MONTH]} ${NOW.getDate()}, ${NOW.getFullYear()}`;
+  document.getElementById('liveDate').textContent = `LIVE \u2014 ${dateStr} \u00b7 ${userCity}`;
+
+  const moon = getMoonPhase(NOW);
+  const sun = getSunTimes(NOW, userLat, userLng);
+  const targets = getSeasonalTargets(MONTH);
+  const planets = getPlanets(NOW);
+
+  // Tonight header
+  document.getElementById('tonightTitle').textContent = `Tonight's Sky \u2014 ${MONTH_NAMES[MONTH]} ${NOW.getDate()}`;
+  document.getElementById('tonightDesc').textContent = `${SEASON} sky from ${userCity}. ${targets.length} deep-sky targets in season. Moon: ${moon.phaseName} at ${moon.illumination}%.`;
+
+  // Conditions
+  document.getElementById('condGrid').innerHTML = `
+    <div class="ci"><div class="cl">Sunset</div><div class="cv">${sun.sunset}</div></div>
+    <div class="ci"><div class="cl">Astro Twilight</div><div class="cv">${sun.astroTwilight}</div></div>
+    <div class="ci"><div class="cl">Moon Phase</div><div class="cv fair">${moon.phaseName}</div></div>
+    <div class="ci"><div class="cl">Illumination</div><div class="cv ${moon.illumination < 30 ? 'good' : moon.illumination < 70 ? 'fair' : 'poor'}">${moon.illumination}%</div></div>
+    <div class="ci"><div class="cl">Moon Age</div><div class="cv">${moon.age} days</div></div>
+    <div class="ci"><div class="cl">Deep-Sky Rating</div><div class="cv ${moon.illumination < 30 ? 'good' : moon.illumination < 60 ? 'fair' : 'poor'}">${moon.illumination < 30 ? 'Excellent' : moon.illumination < 60 ? 'Good' : 'Moonlit'}</div></div>
+  `;
+
+  // Moon
+  const moonEmoji = {
+    'New Moon':'\ud83c\udf11','Waxing Crescent':'\ud83c\udf12','First Quarter':'\ud83c\udf13',
+    'Waxing Gibbous':'\ud83c\udf14','Full Moon':'\ud83c\udf15','Waning Gibbous':'\ud83c\udf16',
+    'Last Quarter':'\ud83c\udf17','Waning Crescent':'\ud83c\udf18'
+  }[moon.phaseName] || '\ud83c\udf11';
+  document.getElementById('moonTitle').textContent = `${moonEmoji} ${moon.phaseName}`;
+  document.getElementById('moonDetail').innerHTML = `<strong>${moon.illumination}% illuminated</strong> \u00b7 ${moon.age} days old<br>${moon.illumination < 30 ? 'Excellent dark skies for deep-sky!' : moon.illumination < 60 ? 'Decent conditions \u2014 brighter objects work well.' : 'Bright moonlight \u2014 focus on planets, double stars, and clusters.'}`;
+  drawMoon(document.getElementById('moonCanvas'), moon);
+
+  // Planets
+  document.getElementById('planetStrip').innerHTML = planets.map(p => `
+    <div class="pc"><span class="pi2">${p.icon}</span><div class="pn">${p.name}</div>
+    <div class="pm"><strong>Mag ${p.mag}</strong> \u00b7 ${p.con}<br>${p.desc}</div>
+    <span class="vtag ${p.tag}">${p.tagLabel}</span></div>
+  `).join('');
+
+  // Targets
+  window.TARGETS = targets;
+  document.getElementById('sTgt').textContent = targets.length;
+  document.getElementById('targetsTitle').textContent = `${MONTH_NAMES[MONTH]} ${NOW.getFullYear()} Targets`;
+  document.getElementById('targetsDesc').textContent = `${SEASON} season deep-sky objects visible this month. ${targets.length} targets ranging from easy binocular objects to challenging telescope subjects.`;
+
+  renderTn();
+  renderTa('all');
+  populateDL();
+  uS();
+  sR(3);
+  document.getElementById('oDt').value = NOW.toISOString().slice(0,16);
+}
+
+// ═══ AI BRIEFING ═══
+async function fetchBriefing() {
+  const btn = document.getElementById('briefBtn');
+  const txt = document.getElementById('briefText');
+  btn.disabled = true; btn.textContent = 'Generating...';
+  txt.innerHTML = '<span class="loading-dots">Analyzing tonight\'s sky</span>';
+
+  const moon = getMoonPhase(NOW);
+  const sun = getSunTimes(NOW, userLat, userLng);
+  const dateStr = `${MONTH_NAMES[MONTH]} ${NOW.getDate()}, ${NOW.getFullYear()}`;
+
+  try {
+    const resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        messages: [{role:'user', content:`You are an expert astronomer giving a brief sky report. Today is ${dateStr}. Location: ${userCity} (lat ${userLat.toFixed(2)}, lng ${userLng.toFixed(2)}). Moon: ${moon.phaseName}, ${moon.illumination}% illuminated, age ${moon.age} days. Sunset: ${sun.sunset}. Season: ${SEASON}.
+
+Write a concise, engaging 3-4 paragraph sky briefing for tonight covering:
+1. Overall conditions and what kind of observing is best tonight given the moon phase
+2. 2-3 specific deep-sky objects to target tonight with brief tips
+3. Any notable planets or conjunctions visible
+4. One "pro tip" for tonight's session
+
+Keep it warm and practical. Use **bold** for object names and key info. No headers or bullet points.`}]
+      })
+    });
+    const data = await resp.json();
+    const text = data.content?.map(c => c.text || '').join('') || 'Unable to generate briefing.';
+    txt.innerHTML = text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+  } catch(e) {
+    txt.textContent = 'Could not connect to AI. Check your connection and try again.';
+  }
+  btn.disabled = false; btn.textContent = 'Refresh Briefing';
+}
+
+// ═══ RENDER ═══
+function rc(t) {
+  const tc = {nebula:'tn',galaxy:'tg',cluster:'tc',planet:'tp'}[t.type]||'tn';
+  const tl = t.type[0].toUpperCase()+t.type.slice(1);
+  const ds = Array.from({length:5},(_,i)=>'<div class="d '+(i<t.df?'f':'')+'"></div>').join('');
+  const ob = obs.some(o=>o.object.toLowerCase().includes(t.cat.toLowerCase())||o.object.toLowerCase().includes(t.name.toLowerCase()));
+  return `<div class="cd"><div class="ch"><h3>${ob?'\u2713 ':''}${t.name}</h3><span class="ctp ${tc}">${tl}</span></div><div class="cm"><div class="mi2"><span>Catalog</span>${t.cat}</div><div class="mi2"><span>Constellation</span>${t.con}</div><div class="mi2"><span>Magnitude</span>${t.mag}</div><div class="mi2"><span>Size</span>${t.sz}</div></div><div class="df"><span style="font-size:.62rem;color:var(--t3);margin-right:4px">DIFFICULTY</span>${ds}</div><p class="cdesc">${t.desc}</p><button class="bo" onclick="qL('${t.name} (${t.cat})')">&#10022; Log Observation</button></div>`;
+}
+function renderTn() { document.getElementById('tGrid').innerHTML = (window.TARGETS||[]).filter(t=>t.df<=2).slice(0,8).map(rc).join(''); }
+function renderTa(f) { document.getElementById('aGrid').innerHTML = ((f==='all'?window.TARGETS:(window.TARGETS||[]).filter(t=>t.type===f))||[]).map(rc).join(''); }
+function filt(f,b) { document.querySelectorAll('#fbar button').forEach(x=>x.classList.remove('act')); b.classList.add('act'); renderTa(f); }
+function populateDL() { document.getElementById('oList').innerHTML = (window.TARGETS||[]).map(t=>`<option value="${t.name} (${t.cat})">`).join(''); }
+
+// ═══ STATE ═══
+let obs=JSON.parse(localStorage.getItem('co3_obs')||'[]'),pho=JSON.parse(localStorage.getItem('co3_pho')||'[]'),equ=JSON.parse(localStorage.getItem('co3_equ')||'[]'),cRat=3,selFmt=null,selPh=-1,opd=null;
+
+function go(id){document.querySelectorAll('.sec').forEach(s=>s.classList.remove('on'));document.getElementById(id).classList.add('on');document.querySelectorAll('#mainNav button').forEach(b=>b.classList.remove('act'));event.target.classList.add('act');if(id==='journal')rJ();if(id==='gallery')rG();if(id==='equipment')rE();uS();}
+function sR(n){cRat=n;document.querySelectorAll('#oRt button').forEach((b,i)=>b.classList.toggle('act',i<n));}
+function qL(n){go('observe');document.querySelectorAll('#mainNav button').forEach(b=>b.classList.remove('act'));document.querySelectorAll('#mainNav button')[2].classList.add('act');document.getElementById('oObj').value=n;document.getElementById('oDt').value=new Date().toISOString().slice(0,16);}
+function hOP(e){const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{opd=r.result;document.getElementById('oPP').style.display='block';document.getElementById('oPI').src=opd;};r.readAsDataURL(f);}
+function saveObs(){const o=document.getElementById('oObj').value.trim();if(!o){toast('Enter object name');return;}const ob={id:Date.now(),object:o,date:document.getElementById('oDt').value||new Date().toISOString().slice(0,16),seeing:document.getElementById('oSee').value,transparency:document.getElementById('oTr').value,equipment:document.getElementById('oEq').value,duration:parseInt(document.getElementById('oDur').value)||30,rating:cRat,location:document.getElementById('oLoc').value,notes:document.getElementById('oNt').value,photo:opd||null};obs.push(ob);localStorage.setItem('co3_obs',JSON.stringify(obs));if(opd){pho.push({id:Date.now(),src:opd,title:o,date:ob.date,oid:ob.id});localStorage.setItem('co3_pho',JSON.stringify(pho));}cF();uS();toast('\u2726 Saved!');renderTn();renderTa('all');}
+function cF(){document.getElementById('oObj').value='';document.getElementById('oDt').value='';document.getElementById('oEq').value='';document.getElementById('oDur').value='30';document.getElementById('oLoc').value='';document.getElementById('oNt').value='';opd=null;document.getElementById('oPP').style.display='none';sR(3);}
+function rJ(){const l=document.getElementById('jL');const s=(document.getElementById('jS').value||'').toLowerCase();const f=obs.filter(o=>o.object.toLowerCase().includes(s)||o.notes.toLowerCase().includes(s)||(o.location||'').toLowerCase().includes(s)).reverse();if(!f.length){l.innerHTML='<p style="color:var(--t3);text-align:center;padding:32px">'+(obs.length?'No matches.':'No observations yet.')+'</p>';return;}l.innerHTML=f.map(o=>{const st='\u2b50'.repeat(o.rating)+'\u2606'.repeat(5-o.rating);const d=new Date(o.date).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});return `<div class="le"><div class="lth">${o.photo?`<img src="${o.photo}" onclick="oLB(this.src,'${o.object.replace(/'/g,"\\'")}')" style="cursor:pointer">`:'\ud83d\udd2d'}</div><div class="lc"><h4>${o.object}</h4><div class="ld">${d}</div><div class="ls">${st}</div>${o.notes?`<div class="ln">${o.notes}</div>`:''}<div class="lt"><span class="ltg">\ud83d\udc41 ${o.seeing}</span><span class="ltg">\ud83c\udf2b ${o.transparency}</span>${o.equipment?`<span class="ltg">\ud83d\udd2d ${o.equipment}</span>`:''}<span class="ltg">\u23f1 ${o.duration}m</span>${o.location?`<span class="ltg">\ud83d\udccd ${o.location}</span>`:''}</div></div><button class="ldl" onclick="dO(${o.id})">\u2715</button></div>`;}).join('');}
+document.getElementById('jS')?.addEventListener('input',rJ);
+function dO(id){if(!confirm('Delete?'))return;obs=obs.filter(o=>o.id!==id);localStorage.setItem('co3_obs',JSON.stringify(obs));pho=pho.filter(p=>p.oid!==id);localStorage.setItem('co3_pho',JSON.stringify(pho));rJ();uS();}
+function xCSV(){if(!obs.length){toast('No data');return;}const h='Date,Object,Rating,Seeing,Transparency,Equipment,Duration,Location,Notes';const r=obs.map(o=>[o.date,o.object,o.rating,o.seeing,o.transparency,o.equipment,o.duration,o.location,'"'+(o.notes||'').replace(/"/g,'""')+'"'].join(','));const b=new Blob([[h,...r].join('\n')],{type:'text/csv'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='observations.csv';a.click();toast('CSV exported!');}
+function hGU(e){Array.from(e.target.files).forEach(f=>{const r=new FileReader();r.onload=()=>{pho.push({id:Date.now()+Math.random(),src:r.result,title:f.name.replace(/\.[^.]+$/,''),date:new Date().toISOString().slice(0,10)});localStorage.setItem('co3_pho',JSON.stringify(pho));rG();uS();};r.readAsDataURL(f);});}
+function rG(){const g=document.getElementById('pG');if(!pho.length){g.innerHTML='<p style="color:var(--t3);text-align:center;padding:32px;grid-column:1/-1">No photos yet.</p>';return;}g.innerHTML=pho.map((p,i)=>`<div class="pt" onclick="oLB('${p.src.replace(/'/g,"\\'")}','${(p.title||'').replace(/'/g,"\\'")}')"><img src="${p.src}"><div class="ov">${p.title}<br>${p.date||''}</div><div class="pa"><button onclick="event.stopPropagation();dP(${i})">\u2715</button></div></div>`).join('');}
+function dP(i){if(!confirm('Delete?'))return;pho.splice(i,1);localStorage.setItem('co3_pho',JSON.stringify(pho));rG();uS();}
+function oLB(s,c){document.getElementById('lbI').src=s;document.getElementById('lbC').textContent=c||'';document.getElementById('lb').classList.add('on');}
+function cLB(){document.getElementById('lb').classList.remove('on');}
+document.getElementById('lb').addEventListener('click',e=>{if(e.target===e.currentTarget)cLB();});
+
+// ═══ EXPORT ═══
+const FM={'ig-sq':{w:1080,h:1080,l:'Instagram',s:'social'},'ig-st':{w:1080,h:1920,l:'Story',s:'story'},'tw':{w:1200,h:675,l:'Twitter',s:'social'},'fb':{w:1200,h:630,l:'Facebook',s:'social'},'p24':{w:2400,h:3600,l:'Poster 24\u00d736',s:'poster'},'p18':{w:1800,h:2400,l:'Poster 18\u00d724',s:'poster'},'pr8':{w:2400,h:3000,l:'Print 8\u00d710',s:'print'},'ppc':{w:1800,h:1200,l:'Postcard',s:'print'}};
+function sF(f){selFmt=f;selPh=pho.length?0:-1;const p=document.getElementById('prP');p.style.display='block';const s=FM[f];document.getElementById('prT').textContent=s.l;document.getElementById('prD').textContent=s.w+'\u00d7'+s.h+'px';document.getElementById('xD').value=MONTH_NAMES[MONTH]+' '+NOW.getFullYear();const w=document.getElementById('pSW'),sl=document.getElementById('pSL');if(pho.length){w.style.display='block';sl.innerHTML=pho.map((p,i)=>`<div class="st ${i===0?'sel':''}" onclick="sPh(${i})"><img src="${p.src}"></div>`).join('');}else w.style.display='none';p.scrollIntoView({behavior:'smooth'});rPv();}
+function sPh(i){selPh=i;document.querySelectorAll('.ps .st').forEach((t,j)=>t.classList.toggle('sel',j===i));if(pho[i]){document.getElementById('xT').value=pho[i].title||'';document.getElementById('xD').value=pho[i].date||'';}rPv();}
+function rPv(){if(!selFmt)return;const s=FM[selFmt],c=document.getElementById('xC'),ctx=c.getContext('2d'),mx=520,sc=Math.min(mx/s.w,mx/s.h,1);c.width=Math.round(s.w*sc);c.height=Math.round(s.h*sc);c.dataset.fw=s.w;c.dataset.fh=s.h;dC(ctx,c.width,c.height,s.s);}
+function dC(ctx,w,h,st){const ti=document.getElementById('xT').value||'Deep Sky Object',su=document.getElementById('xS').value||'',da=document.getElementById('xD').value||'',au=document.getElementById('xA').value||'',hp=selPh>=0&&pho[selPh];ctx.fillStyle='#0a0c14';ctx.fillRect(0,0,w,h);if(hp){const im=new Image();im.onload=()=>{const iw=im.width,ih=im.height,r=Math.max(w/iw,h/ih),sw=iw*r,sh=ih*r,sx=(w-sw)/2,sy=(h-sh)/2;if(st==='poster'||st==='print'){const b=w*.06;ctx.fillRect(0,0,w,h);const imgH=h-b*2-(st==='poster'?h*.14:h*.1),ir=Math.max((w-b*2)/iw,imgH/ih),isw=iw*ir,ish=ih*ir;ctx.save();ctx.beginPath();ctx.rect(b,b,w-b*2,imgH);ctx.clip();ctx.drawImage(im,b+((w-b*2)-isw)/2,b+(imgH-ish)/2,isw,ish);ctx.restore();const ty=b+imgH+b*.5;ctx.fillStyle='#e8e4dd';ctx.font=`bold ${w*.035}px Playfair Display,serif`;ctx.textAlign='left';ctx.fillText(ti,b,ty+w*.035);ctx.fillStyle='#8b95a5';ctx.font=`${w*.018}px DM Sans,sans-serif`;ctx.fillText([su,da,au].filter(Boolean).join('  \u2022  '),b,ty+w*.06);ctx.strokeStyle='#d4a853';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(b,ty);ctx.lineTo(w-b,ty);ctx.stroke();}else if(st==='story'){ctx.drawImage(im,sx,sy,sw,sh);const g=ctx.createLinearGradient(0,h*.5,0,h);g.addColorStop(0,'rgba(10,12,20,0)');g.addColorStop(.6,'rgba(10,12,20,.7)');g.addColorStop(1,'rgba(10,12,20,.95)');ctx.fillStyle=g;ctx.fillRect(0,0,w,h);const m=w*.08;ctx.textAlign='left';ctx.fillStyle='#d4a853';ctx.font=`${w*.035}px JetBrains Mono,monospace`;ctx.fillText('\u2726 CELESTIAL OBSERVER',m,h*.06);ctx.fillStyle='#e8e4dd';ctx.font=`bold ${w*.065}px Playfair Display,serif`;wT(ctx,ti,m,h*.72,w-m*2,w*.075);ctx.fillStyle='#8b95a5';ctx.font=`${w*.032}px DM Sans,sans-serif`;ctx.fillText([su,da].filter(Boolean).join(' \u2022 '),m,h*.88);}else{const bH=h*.22;ctx.drawImage(im,sx,sy-bH*.3,sw,sh);const g=ctx.createLinearGradient(0,h-bH*1.5,0,h);g.addColorStop(0,'rgba(10,12,20,0)');g.addColorStop(.5,'rgba(10,12,20,.8)');g.addColorStop(1,'rgba(10,12,20,.95)');ctx.fillStyle=g;ctx.fillRect(0,0,w,h);const m=w*.06;ctx.textAlign='left';ctx.fillStyle='#d4a853';ctx.font=`${w*.022}px JetBrains Mono,monospace`;ctx.fillText('\u2726 CELESTIAL OBSERVER',m,h-bH+w*.01);ctx.fillStyle='#e8e4dd';ctx.font=`bold ${w*.042}px Playfair Display,serif`;ctx.fillText(ti,m,h-bH+w*.06);ctx.fillStyle='#8b95a5';ctx.font=`${w*.022}px DM Sans,sans-serif`;ctx.fillText([su,da,au].filter(Boolean).join(' \u2022 '),m,h-bH+w*.09);}};im.src=pho[selPh].src;}else{const g=ctx.createRadialGradient(w/2,h/2,0,w/2,h/2,w*.6);g.addColorStop(0,'#1a1f33');g.addColorStop(1,'#0a0c14');ctx.fillStyle=g;ctx.fillRect(0,0,w,h);ctx.fillStyle='#2a3040';ctx.font=`${w*.04}px DM Sans,sans-serif`;ctx.textAlign='center';ctx.fillText('Upload photos first',w/2,h/2);ctx.textAlign='left';}}
+function wT(c,t,x,y,mw,lh){const ws=t.split(' ');let l='',cy=y;for(const w of ws){const ts=l+w+' ';if(c.measureText(ts).width>mw&&l){c.fillText(l.trim(),x,cy);l=w+' ';cy+=lh;}else l=ts;}c.fillText(l.trim(),x,cy);}
+function dlC(){const c=document.getElementById('xC'),a=document.createElement('a');a.href=c.toDataURL('image/png');a.download=`celestial_${selFmt}.png`;a.click();toast('Downloaded!');}
+function dlH(){if(!selFmt)return;const s=FM[selFmt],c=document.createElement('canvas');c.width=s.w;c.height=s.h;dC(c.getContext('2d'),s.w,s.h,s.s);setTimeout(()=>{const a=document.createElement('a');a.href=c.toDataURL('image/png');a.download=`celestial_${selFmt}_hires.png`;a.click();toast('Hi-res!');},500);}
+
+// ═══ EQUIPMENT ═══
+function aE(){const n=document.getElementById('eN').value.trim();if(!n){toast('Enter name');return;}equ.push({id:Date.now(),name:n,type:document.getElementById('eT').value,notes:document.getElementById('eS').value});localStorage.setItem('co3_equ',JSON.stringify(equ));document.getElementById('eN').value='';document.getElementById('eS').value='';rE();toast('Added!');}
+function rE(){const g=document.getElementById('eG');if(!equ.length){g.innerHTML='<p style="color:var(--t3);text-align:center;padding:24px;grid-column:1/-1">No equipment yet.</p>';return;}const ic={Telescope:'\ud83d\udd2d',Eyepiece:'\ud83d\udc41',Camera:'\ud83d\udcf7',Mount:'\u2699\ufe0f',Filter:'\ud83d\udd2e',Accessory:'\ud83e\uddf0'};g.innerHTML=equ.map(e=>`<div class="eqc"><div class="eqi">${ic[e.type]||'\ud83d\udd2d'}</div><div class="eqn"><h4>${e.name}</h4><p>${e.type}${e.notes?' \u2014 '+e.notes:''}</p></div><button class="ldl" onclick="dEq(${e.id})" style="margin-left:auto">\u2715</button></div>`).join('');}
+function dEq(id){equ=equ.filter(e=>e.id!==id);localStorage.setItem('co3_equ',JSON.stringify(equ));rE();}
+
+function uS(){document.getElementById('sO').textContent=obs.length;document.getElementById('sP').textContent=pho.length;document.getElementById('sH').textContent=(obs.reduce((s,o)=>s+(o.duration||0),0)/60).toFixed(1);}
+function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2200);}
+</script>
+</body>
+</html>
